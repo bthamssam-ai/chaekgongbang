@@ -256,7 +256,7 @@ label.mchk{align-items:flex-start;line-height:1.5;margin:0 0 6px} label.mchk inp
         <p class="note">부크크가 권장하는 글꼴은 부크크 명조와 부크크 고딕입니다. 부크크 사이트의 부크크체 메뉴에서 받아 여기에 올리면 됩니다.</p>
       </div>
       <div class="grp"><h2>글꼴 점검</h2><ul class="chk" id="font-report"></ul>
-        <p class="note">학생이 고른 글꼴에 없는 글자는 나눔명조로 대신 찍습니다. 부크크 책은 판매되므로 상업적 사용이 허용된 글꼴인지 확인해 주세요.</p>
+        <p class="note">기본 글꼴은 본명조(Noto Serif KR)·본고딕(Noto Sans KR)입니다. 한글·한자·일본어 가나가 들어 있고, 나눔명조·나눔고딕도 그대로 고를 수 있습니다. 고른 글꼴에 없는 글자는 본명조(고딕 글꼴이면 본고딕)로 대신 찍습니다. 부크크 책은 판매되므로 상업적 사용이 허용된 글꼴인지 확인해 주세요.</p>
       </div>
     </div>
 
@@ -299,7 +299,7 @@ label.mchk{align-items:flex-start;line-height:1.5;margin:0 0 6px} label.mchk inp
         <div class="bar"><button class="b p" id="bt-idml">IDML 묶음(.zip) 저장</button></div>
         <p class="note" id="idml-msg">지금 조판한 책을 인디자인에서 열 수 있는 IDML과 그림 폴더(Links), 검수목록으로 묶어 저장합니다. 쪽이 많으면 몇 초 걸립니다.</p>
         <ul class="chk" id="idml-list"></ul>
-        <p class="note">저장한 zip은 <b>먼저 압축을 풀고</b>, 풀린 폴더 안의 .idml을 인디자인으로 여세요. Links 폴더가 .idml과 같은 폴더에 있어야 그림이 연결됩니다. 나눔명조·나눔고딕(보통·굵게)이 설치돼 있어야 합니다.</p>
+        <p class="note">저장한 zip은 <b>먼저 압축을 풀고</b>, 풀린 폴더 안의 .idml을 인디자인으로 여세요. Links 폴더가 .idml과 같은 폴더에 있어야 그림이 연결됩니다. 고른 글꼴(기본: Noto Serif KR·Noto Sans KR, 나눔을 골랐으면 나눔명조·나눔고딕, 보통·굵게)이 설치돼 있어야 합니다.</p>
         <p class="note">부크크 판형(46판·A5·B5·A4)과 내지 탭의 여백대로 내보내고, 산문 책을 기준으로 합니다. A5가 아닌 판형은 쪽수 어림을 인디자인으로 맞춰 보지 못해 본문 쪽수가 ±1~2쪽 다를 수 있습니다. 차례 쪽번호는 책공방이 센 쪽수를 글자로 넣으므로, 인디자인에서 쪽이 달라지면 직접 고쳐야 합니다. 같은 이름의 검수목록(.md)이 함께 들어 있습니다.</p>
       </div>
       <div class="grp"><h2>PDF 다시 읽어 검사</h2>
@@ -778,8 +778,14 @@ async function buildIdml(baseBuf, model, linkFiles){
   styles = patchStyle(styles, '본문', bodyAttrs);
   styles = patchStyle(styles, '본문_첫줄들임없음', {PointSize:num(size), Tracking:String(trk), Leading:num(size * B.leading)});
   /* 글꼴: 바탕 틀은 본문·제목이 나눔명조, 굵게가 나눔명조 Bold로 고정돼 있다. 책공방에서 고른 글꼴이 나눔명조·나눔고딕(보통·굵게)이면 그대로 따른다.
-     그 밖의 글꼴(직접 올린 파일 등)은 바탕 틀 값을 그대로 둔다(index.html이 검수목록에 적음). model.fonts = {body, head, bold}: nm·nmb·ng·ngb */
-  { const FK = {nm:['나눔명조', 'Regular'], nmb:['나눔명조', 'Bold'], ng:['나눔고딕', 'Regular'], ngb:['나눔고딕', 'Bold']}, MF = model.fonts || {};
+     그 밖의 글꼴(직접 올린 파일 등)은 바탕 틀 값을 그대로 둔다(index.html이 검수목록에 적음). model.fonts = {body, head, bold}: nm·nmb·ng·ngb, sm·smb·sg·sgb(본명조·본고딕)
+     본문이 본명조·본고딕(sm·sg)이면 바탕 틀의 나눔명조·나눔고딕 자리(장 번호·쪽번호·머리글·그림 설명 등)를 모두 Noto Serif KR·Noto Sans KR로 바꾼다. */
+  { const FK = {nm:['나눔명조', 'Regular'], nmb:['나눔명조', 'Bold'], ng:['나눔고딕', 'Regular'], ngb:['나눔고딕', 'Bold'],
+      sm:['Noto Serif KR', 'Regular'], smb:['Noto Serif KR', 'Bold'], sg:['Noto Sans KR', 'Regular'], sgb:['Noto Sans KR', 'Bold']}, MF = model.fonts || {};
+    const toNoto = x => x.replace(/(<AppliedFont type="string">)나눔명조(<\/AppliedFont>)/g, '$1Noto Serif KR$2').replace(/(<AppliedFont type="string">)나눔고딕(<\/AppliedFont>)/g, '$1Noto Sans KR$2')
+      .replace(/(AppliedFont=")나눔명조(")/g, '$1Noto Serif KR$2').replace(/(AppliedFont=")나눔고딕(")/g, '$1Noto Sans KR$2');
+    if(/^s/.test(MF.body || '') && FK[MF.body]){ styles = toNoto(styles);
+      for(const f of Object.keys(files)) if(f !== 'Resources/Styles.xml' && /\.xml$/.test(f) && typeof files[f] === 'string' && /나눔(명조|고딕)/.test(files[f])) files[f] = toNoto(files[f]); }
     const setFont = (tagName, name, k) => {
       const tag = openTag(styles, tagName, tagName + '/' + name), t = setAttr(tag, 'FontStyle', FK[k][1]);
       let out = styles.replace(tag, () => t); const i = out.indexOf(t), j = out.indexOf('</' + tagName + '>', i); let seg = out.slice(i, j);
@@ -1038,6 +1044,43 @@ async function buildIdml(baseBuf, model, linkFiles){
       if(!/<GridPreference [^>]*BaselineDivision="/.test(pf)) throw new Error('Preferences.xml에서 BaselineDivision을 찾지 못했습니다.');
       files['Resources/Preferences.xml'] = pf.replace(/<GridPreference [^>]*>/, tg => setAttr(tg, 'BaselineDivision', num(gl))); } }
 
+  /* 6-4) 일본식 한자 등 한국어 글꼴에 없는 글자(model.jp)는 그 글자에만 Noto Serif JP·Noto Sans JP를 지정한다.
+     문단 스타일의 글꼴이 고딕(Sans·고딕)이면 Noto Sans JP, 아니면 Noto Serif JP. 굵기는 스타일·굵게 문자 스타일을 따른다. */
+  if(model.jp){
+    const JP = new Set([...model.jp]), st = files['Resources/Styles.xml'];
+    const styleFont = (kind, name) => { const i = st.indexOf('Self="' + kind + '/' + name + '"'); if(i < 0) return null;
+      const j = st.indexOf('</' + kind + '>', i), seg = st.slice(i, j > 0 ? j : i + 4000), tag = seg.slice(0, seg.indexOf('>'));
+      const f = (seg.match(/<AppliedFont type="string">([^<]*)</) || [])[1] || '', s = (tag.match(/FontStyle="([^"]*)"/) || [])[1] || '';
+      return {sans:/Sans|고딕|Gothic/i.test(f), bold:/Bold|Black|Heavy/i.test(s)}; };
+    const cache = {}, pfont = n => cache[n] || (cache[n] = styleFont('ParagraphStyle', n) || {sans:false, bold:false}), bfont = styleFont('CharacterStyle', '굵게') || {sans:false, bold:true};
+    const props = (sans, bold) => ' FontStyle="' + (bold ? 'Bold' : 'Regular') + '"><Properties><AppliedFont type="string">Noto ' + (sans ? 'Sans' : 'Serif') + ' JP</AppliedFont></Properties>';
+    let hits = 0;
+    for(const f of Object.keys(files)){
+      if(!/^Stories\/.*\.xml$/.test(f) || typeof files[f] !== 'string' || ![...JP].some(c => files[f].includes(c))) continue;
+      files[f] = files[f].replace(/<ParagraphStyleRange AppliedParagraphStyle="ParagraphStyle\/([^"]*)"[\s\S]*?<\/ParagraphStyleRange>/g, (psr, pname) => {
+        if(![...JP].some(c => psr.includes(c))) return psr;
+        const pf = pfont(pname);
+        return psr.replace(/<CharacterStyleRange([^>]*)>([\s\S]*?)<\/CharacterStyleRange>/g, (csr, attrs, inner) => {
+          if(/<Properties>/.test(inner) || /FontStyle=|AppliedFont/.test(attrs) || ![...JP].some(c => inner.includes(c))) return csr;
+          const bold = /CharacterStyle\/굵게/.test(attrs), sans = bold ? bfont.sans : pf.sans, b = bold || pf.bold;
+          const parts = []; let curJ = null, buf = '';   // [{j, xml}]
+          const push = () => { if(buf) parts.push({j:curJ, xml:buf}); buf = ''; };
+          for(const tok of inner.split(/(<Content>[\s\S]*?<\/Content>)/)){
+            if(!tok) continue;
+            const m = tok.match(/^<Content>([\s\S]*)<\/Content>$/);
+            if(!m){ if(curJ){ push(); curJ = false; } buf += tok; continue; }   // <Br /> 같은 것은 일반 구간에 붙인다
+            let run = '', rj = null;
+            for(const c of m[1]){ const j = JP.has(c); if(rj !== null && j !== rj){ if(rj !== curJ){ push(); curJ = rj; } buf += '<Content>' + run + '</Content>'; run = ''; } rj = j; run += c; }
+            if(run){ if(rj !== curJ){ push(); curJ = rj; } buf += '<Content>' + run + '</Content>'; }
+          }
+          push();
+          return parts.map(p => { if(p.j) hits++; return '<CharacterStyleRange' + attrs + (p.j ? props(sans, b) : '>') + p.xml + '</CharacterStyleRange>'; }).join('');
+        });
+      });
+    }
+    model.jpRanges = hits;
+  }
+
   /* 7) zip: mimetype 첫 항목·무압축 */
   const out = new JSZip();
   out.file('mimetype', files['mimetype'] || 'application/vnd.adobe.indesign-idml-package', {compression:'STORE', createFolders:false});
@@ -1055,7 +1098,7 @@ async function buildIdml(baseBuf, model, linkFiles){
     '- 쪽이 바뀐 뒤에는 **판권이 짝수 쪽(마지막 왼쪽)에 있는지** 확인하세요. 자동으로 맞춰지지 않습니다',
     '- 빈 쪽 자동 삭제는 ' + (model.keepEmptyPages !== false ? '**꺼 두었습니다**(인디자인이 자동 삭제하면 판권이 홀수 쪽으로 옮겨지고 PDF 내보내기 중 종료되는 일이 시험에서 있었음). 본문이 끝난 뒤 남는 **빈 본문 쪽은 직접 지우세요**(지운 뒤 판권이 짝수 쪽인지 확인)' : '켜 둔 상태입니다') + '', '',
     '## 인디자인에서 먼저 볼 것',
-    '1. 글꼴: 나눔명조(보통·굵게), 나눔고딕(보통·굵게)이 설치돼 있어야 합니다. 없으면 열 때 누락 글꼴 경고가 뜹니다',
+    '1. 글꼴: ' + (/^s/.test((model.fonts || {}).body || '') ? 'Noto Serif KR(본명조)·Noto Sans KR(본고딕) 보통·굵게' : '나눔명조(보통·굵게), 나눔고딕(보통·굵게)') + (model.jp ? ', 그리고 일본식 한자 ' + [...model.jp].join(' ') + '에 쓴 Noto Serif JP·Noto Sans JP(보통·굵게)' : '') + '이 설치돼 있어야 합니다. 없으면 열 때 누락 글꼴 경고가 뜹니다',
     '2. 링크: `Links` 폴더를 IDML과 같은 폴더에 두고 여세요. 그림 ' + CK.imgs.length + '장 — 링크 패널에서 누락·수정됨 표시를 확인하세요',
     '3. 차례(' + tocItems.length + '줄): 쪽번호는 ' + (estimated ? '생성기가 어림한 장 시작 쪽으로 **글자로** 넣었습니다(책공방 값과 다른 ' + tocFixed + '줄을 고침' + (tocKept ? ', 제목을 못 찾아 책공방 값을 둔 ' + tocKept + '줄' : '') + ')' : '책공방이 센 값을 **글자로** 넣었습니다') + '. 사진을 넣거나 글을 고쳐 쪽이 밀리면 함께 받은 `차례_갱신.jsx`를 인디자인에서 한 번 실행하세요(창 > 유틸리티 > 스크립트, 사용자 폴더에 넣고 더블 클릭). 장제목이 실제로 있는 쪽을 읽어 차례 쪽번호를 고치고, 되돌리기 한 번으로 취소됩니다',
     '4. 머리글: 왼쪽은 책 제목 고정, 오른쪽은 장제목 스타일에서 자동으로 채워집니다. 장이 시작하는 쪽에도 머리글이 찍힙니다',
@@ -1137,7 +1180,7 @@ const DEF = () => ({
   toc:{title:'차례', font1:'auto', size1:0, size2:0, lead:1, gap:0.5, ov:{}},
   style:'prose',
   pub:{publisher:'한건희', house:'주식회사 부크크', reg:'2014.07.15.(제2014-16호)', addr:'서울특별시 금천구 가산디지털1로 119 SK트윈테크타워 A동 305-7호', tel:'1670-8316', email:'info@bookk.co.kr', web:'www.bookk.co.kr', notice:'본 책은 저작자의 지적 재산으로서 무단 전재와 복제를 금합니다.'},
-  fonts:{body:'nm', head:'nmb', bold:'auto'},
+  fonts:{body:'sm', head:'smb', bold:'auto'},
   cover:{flap:true, flapW:100, bleed:3, paper:'auto', spine:'', pages:'', pagesSrc:'', pdf:null, last:null, fit:'stretch'},
   pics:{},                                                  // 사진마다 {name: 파일 이름, crop: {x,y,w,h} 원본에서 쓸 영역(0~1)}
   photo:{gray:false},                                       // 본문 사진을 흑백으로 바꿔 PDF에 넣기
@@ -1151,7 +1194,7 @@ let S = DEF();
 const F = {};      // 글꼴: key -> {name, bytes, fk, fam, adv:Map, otf}
 const IMG = {};    // 그림: id -> {img,w,h}
 let COVER = null;  // {dataUrl,img,w,h,type}
-let BOOK = {pages:[], toc:[], missing:{}, lost:new Set()};
+let BOOK = {pages:[], toc:[], missing:{}, lost:new Set(), jp:new Set()};
 let cur = 0, tab = 'text';
 const pic = id => (S.pics && S.pics[id]) || {};
 function picDims(id){ // 자르기를 반영한 사진 크기(px)와 원본에서 쓸 영역
@@ -1179,10 +1222,16 @@ function adv(key, cp){ // 1em 기준 글자 너비, 글자가 없으면 -1
   }
   return v;
 }
-const fontKey = slot => F[S.fonts[slot]] ? S.fonts[slot] : 'nm';
-function boldKey(){ // 굵은 글씨: 고른 글꼴이 없으면 본문 글꼴의 굵은 꼴(나눔명조→굵게, 나눔고딕→굵게), 그 밖에는 제목 글꼴
+const fontKey = slot => F[S.fonts[slot]] ? S.fonts[slot] : 'sm';
+const NANUM = ['nm', 'nmb', 'ng', 'ngb'];
+const BOLDOF = {nm:'nmb', ng:'ngb', sm:'smb', sg:'sgb'};
+const FALLBACK = {nm:'sm', nmb:'smb', ng:'sg', ngb:'sgb', sg:'sm', sgb:'smb', smb:'sm'};  // 없는 글자를 대신 찍을 글꼴(본명조·본고딕에는 한자·가나가 있다)
+const JPOF = {sm:'jm', smb:'jmb', sg:'jg', sgb:'jgb', nm:'jm', nmb:'jmb', ng:'jg', ngb:'jgb'};  // 그래도 없는 글자(読·残 같은 일본식 한자)는 Noto Serif JP·Sans JP로
+let FONTS_READY = Promise.resolve();   // 나눔·일본어 보조 글꼴을 다 받았을 때
+const famKey = (st, gothic, bold) => (NANUM.includes((st.fonts || {}).body) ? (gothic ? 'ng' : 'nm') : (gothic ? 'sg' : 'sm')) + (bold ? 'b' : '');   // 지금 본문과 같은 글꼴 묶음(나눔·본)
+function boldKey(){ // 굵은 글씨: 고른 글꼴이 없으면 본문 글꼴의 굵은 꼴(본명조→굵게, 나눔고딕→굵게 …), 그 밖에는 제목 글꼴
   const b = S.fonts.bold; if(b && b !== 'auto' && F[b]) return b;
-  const k = fontKey('body'); if(k === 'nm' && F.nmb) return 'nmb'; if(k === 'ng' && F.ngb) return 'ngb';
+  const k = fontKey('body'); if(BOLDOF[k] && F[BOLDOF[k]]) return BOLDOF[k];
   return fontKey('head');
 }
 
@@ -1301,15 +1350,16 @@ function mkUnit(s, key, size, book, tr=0, bd=null){ // bd: {m:굵은 글자 자�
     return {s:s.replace(/⁠/g,''), w, runs};
   }
   s = s.replace(/⁠/g,''); if(!s) return {sp:true, w:0};
-  if(s===' '){ let a = adv(key,32); if(a<0) a = adv('nm',32); return {sp:true, w:a*size}; }
+  if(s===' '){ let a = adv(key,32); if(a<0) a = adv('sm',32); return {sp:true, w:a*size}; }
   if(s==='　') return {sp:true, w:size};
   const runs = []; let w = 0;
   for(const c of s){
     const cp = c.codePointAt(0); let k = key, a = adv(key, cp);
     if(a < 0){
-      a = adv('nm', cp);
-      if(a < 0){ book.lost.add(c); continue; }
-      k = 'nm'; (book.missing[key] = book.missing[key] || new Set()).add(c);
+      k = [FALLBACK[key], 'sm', JPOF[key] || 'jm', 'jm', 'nm'].find(f => f && f !== key && F[f] && adv(f, cp) >= 0);
+      if(!k){ book.lost.add(c); continue; }
+      a = adv(k, cp); (book.missing[key] = book.missing[key] || new Set()).add(c);
+      if(/^j/.test(k) && book.jp) book.jp.add(c);
     }
     const cw = (a + tr)*size, r = runs[runs.length-1];
     if(r && r.k===k){ r.s += c; r.w += cw; } else runs.push({k, s:c, w:cw});
@@ -1389,11 +1439,11 @@ function applyStyle(st, name, keepLead){
   Object.assign(st.pn, {pos:'outer', size:8, header:true});
   Object.assign(st.front, {halfTitle:true, titlePage:true, toc:true, tocSub:false, copyright:true, tocDots:false, evenPad:true});
   st.poem = {...DEF().poem};
-  st.fonts.head = 'nmb';
+  st.fonts.head = famKey(st, false, true);
   if(name === 'poem'){
     st.poem.book = true; st.body.leading = 1.8; st.head.chMode = 'divider'; st.front.tocSub = true; st.pn.header = false;
   } else if(name === 'info'){
-    st.front.tocSub = true; st.head.subSize = 11; st.head.chSink = 24; st.fonts.head = 'ngb';
+    st.front.tocSub = true; st.head.subSize = 11; st.head.chSink = 24; st.fonts.head = famKey(st, true, true);
   }
   if(keepLead && lead) st.body.leading = lead;
   st.style = name;
@@ -1407,7 +1457,7 @@ const genreStyle = (g, cur) => g === 'poem' ? 'poem' : /guide|info|report|nonfic
    첫 문단도 다른 문단처럼 들여 쓰고(한국 단행본 관례, 끌 수 있음), 쪽 끝·쪽 처음에 한 줄만 남기지 않는다.
    시집 배치: 작품(소제목, 또는 소제목 없는 장)마다 새 쪽, 제목은 같은 높이, 연은 되도록 한 쪽에. */
 function layout(){
-  const book = {pages:[], toc:[], missing:{}, lost:new Set(), noImg:[]};
+  const book = {pages:[], toc:[], missing:{}, lost:new Set(), jp:new Set(), noImg:[]};
   const P = S.page, W = P.w*MM, H = P.h*MM, top = P.mt*MM, bot = H - P.mb*MM, TW = W - (P.mi+P.mo)*MM;
   const bk = fontKey('body'), hk = fontKey('head'), bdk = boldKey(), bz = +S.body.size, lh = bz*S.body.leading, tr = (+S.body.track||0)/100;
   const NL = Math.max(4, Math.floor((bot - top)/lh + 0.01)), gbot = top + NL*lh;
@@ -1492,7 +1542,7 @@ function layout(){
     const m = S.meta, p = S.pub, yr = (m.date.match(/\d{4}/)||[''])[0], z = 7.5, l = z*1.85, lw = 18*MM;
     const rows = [['발행일', m.date], ['지은이', m.author], ['펴낸이', p.publisher], ['펴낸곳', p.house], ['출판사 등록', p.reg], ['주소', p.addr], ['전화', p.tel], ['이메일', p.email], ['홈페이지', p.web], ['ISBN', m.isbn]].filter(r => String(r[1]||'').trim());
     const vals = rows.map(r => wrapC(r[1], bk, z, () => TW - lw, book));
-    const sign = (adv(bk,0x24d2) >= 0 || adv('nm',0x24d2) >= 0) ? 'ⓒ ' : '© ';
+    const sign = (adv(bk,0x24d2) >= 0 || adv('sm',0x24d2) >= 0) ? 'ⓒ ' : '© ';
     const tail = [sign + m.author + (yr ? ' ' + yr : ''), p.notice].filter(s => s.trim()).map(s => wrapC(s, bk, z, () => TW, book));
     const ttl = wrap(m.title + (m.subtitle ? ' — ' + m.subtitle : ''), hk, 9.5, () => TW, book);
     const n = ttl.length*1.3 + 1 + vals.reduce((a,L) => a + L.length, 0) + 1 + tail.reduce((a,L) => a + L.length, 0);
@@ -2596,14 +2646,17 @@ function report(){
   let fr = '';
   for(const [slot,name] of [['body','본문'],['head','제목']]){
     const k = S.fonts[slot];
-    if(!F[k]) fr += li('warn','확인', name + ' 글꼴 파일이 없어 나눔명조로 표시합니다. 글꼴 파일을 다시 올려 주세요.');
+    if(!F[k]) fr += li('warn','확인', name + ' 글꼴 파일이 없어 본명조로 표시합니다. 글꼴 파일을 다시 올려 주세요.');
     else {
-      const miss = BOOK.missing[k];
-      fr += miss && miss.size ? li('warn','확인', name + ' 글꼴 ' + esc(F[k].name) + '에 없는 글자 ' + miss.size + '개를 나눔명조로 찍었습니다: ' + esc([...miss].slice(0,40).join(' ')))
+      const miss = BOOK.missing[k], fb = F[FALLBACK[k] || 'sm'], jpc = miss ? [...miss].filter(c => BOOK.jp && BOOK.jp.has(c)) : [], oth = miss ? [...miss].filter(c => !jpc.includes(c)) : [];
+      fr += miss && miss.size ? li(oth.length ? 'warn' : 'info', oth.length ? '확인' : '참고', name + ' 글꼴 ' + esc(F[k].name) + '에 없는 글자 ' + miss.size + '개를 대신 찍었습니다. '
+          + (oth.length ? esc(fb && fb !== F[k] ? fb.name.replace(/ \(기본 제공\)$/, '') : '본명조') + '로: ' + esc(oth.slice(0,40).join(' ')) + (jpc.length ? ' / ' : '') : '')
+          + (jpc.length ? '일본식 한자라 일본어 보조 글꼴(Noto ' + (/^(sg|ng)/.test(k) ? 'Sans' : 'Serif') + ' JP)로: ' + esc(jpc.slice(0,40).join(' ')) : '')
+          + (NANUM.includes(k) ? '. 인디자인(IDML)에서는 이 글자가 빈 상자로 나올 수 있으니 일본어·한자가 많으면 본명조·본고딕을 고르세요.' : ''))
         : li('ok','좋음', name + ' 글꼴 ' + esc(F[k].name) + '에 원고의 모든 글자가 있습니다.');
     }
   }
-  if(BOOK.lost.size) fr += li('warn','확인','어느 글꼴에도 없어 빠진 글자: ' + esc([...BOOK.lost].slice(0,40).join(' ')) + ' (그림 문자 등)');
+  if(BOOK.lost.size) fr += li('warn','확인','어느 글꼴에도 없어 빠진 글자: ' + esc([...BOOK.lost].slice(0,40).join(' ')) + ' (그림 문자 등. 일본어 보조 글꼴을 아직 받는 중이면 잠시 뒤 다시 확인하세요)');
   $('font-report').innerHTML = fr;
   // 표지
   const px = v => Math.round(v/25.4*300);
@@ -2798,9 +2851,9 @@ function build(){
   }));
 }
 function fontOptions(){
-  const keys = Object.keys(F);
+  const keys = Object.keys(F).filter(k => !/^j/.test(k));   // 일본어 보조 글꼴은 고르는 목록에 넣지 않음
   ['body','head','bold'].forEach(slot => {
-    const el = $('f-fonts-' + slot), v = S.fonts[slot] || (slot==='bold' ? 'auto' : 'nm');
+    const el = $('f-fonts-' + slot), v = S.fonts[slot] || (slot==='bold' ? 'auto' : 'sm');
     el.innerHTML = (slot==='bold' ? '<option value="auto">자동 (본문 글꼴의 굵은 꼴' + (F[boldKey()] ? ' · 지금 ' + esc(F[boldKey()].name) : '') + ')</option>' : '')
       + keys.map(k => '<option value="' + k + '">' + esc(F[k].name) + '</option>').join('') + (v==='auto' || F[v] ? '' : '<option value="' + esc(v) + '">(파일 없음) ' + esc(v) + '</option>');
     el.value = v;
@@ -2905,7 +2958,7 @@ function fromBookLab(st){
   const pre = {'46':'46판', a5:'A5', b5:'B5', a4:'A4', editor:'A5'}[d.format] || 'A5', a = PRESET[pre];
   S.page.preset = pre; Object.assign(S.page, {w:a[0],h:a[1],mt:a[2],mb:a[3],mi:a[4],mo:a[5]});
   if(pre==='A4') S.cover.flap = false;
-  if(d.fontFamily==='serif') S.fonts.body = 'nm'; else if(d.fontFamily==='sans') S.fonts.body = 'ng';
+  if(d.fontFamily==='serif') S.fonts.body = famKey(S, false); else if(d.fontFamily==='sans') S.fonts.body = famKey(S, true);
   S.body.leading = {roomy:1.9, balanced:1.75, compact:1.6}[e.spacing] || S.body.leading;
   if(LAB.chapterStart[e.chapterStart]) S.head.chMode = e.chapterStart;
   S.pn.pos = {bottomCenter:'center', bottomOuter:'outer', topOuter:'top'}[e.pageNumber] || S.pn.pos;
@@ -3062,7 +3115,7 @@ function applyRequest(raw){
   // 글꼴
   const bf = reqVal(t, '본문 글꼴'), bi = bf.indexOf(' / '); const fname = reqVal(t, '내가 고른 폰트 이름') || (bi >= 0 ? bf.slice(0, bi) : bf).replace('글꼴 이름 미작성','').trim();
   const fam = reqVal(t, '글꼴 계열') || (bi >= 0 ? bf.slice(bi + 3) : '').trim();
-  if(/명조|바탕/.test(fam)){ S.fonts.body = 'nm'; got.push('본문 명조'); } else if(/고딕/.test(fam)){ S.fonts.body = 'ng'; got.push('본문 고딕'); }
+  if(/명조|바탕/.test(fam)){ S.fonts.body = famKey(S, false); got.push('본문 명조'); } else if(/고딕/.test(fam)){ S.fonts.body = famKey(S, true); got.push('본문 고딕'); }
   add('고른 폰트 이름', fname); add('글꼴 계열', fam && !/미작성/.test(fam) ? fam + (/손글씨|둥근/.test(fam) ? ' · 글꼴 파일을 글꼴 탭에 올려 주세요' : '') : '');
   // 세부 편집
   const sp = reqVal(t, '여백과 줄 사이'), lead = /넉넉/.test(sp) ? 1.9 : /보통/.test(sp) ? 1.75 : /촘촘/.test(sp) ? 1.6 : 0;
@@ -3150,6 +3203,7 @@ async function picEmbed(doc, id){ // 자른 사진·흑백 사진은 캔버스�
   return /^data:image\/(png|gif|svg)/.test(S.images[id] || '') ? doc.embedPng(dataBytes(cv.toDataURL('image/png'))) : doc.embedJpg(dataBytes(cv.toDataURL('image/jpeg', 0.93)));
 }
 async function pageDrawer(doc){ // 내지 쪽을 PDF에 그리는 도구. 글꼴과 그림은 문서에 한 번만 넣는다
+  await FONTS_READY; BOOK = layout();   // 나눔·일본어 보조 글꼴을 다 받은 뒤 다시 조판한 쪽으로 찍는다
   const {cmyk} = PDFLib, used = new Set(); BOOK.pages.forEach(p => p.items.forEach(it => it.t==='t' && used.add(it.k)));
   const fonts = {}, pics = {};
   for(const k of used) fonts[k] = await doc.embedFont(F[k].bytes, {subset:false});
@@ -3592,7 +3646,7 @@ function idmlModel(book){
   const toc = hasToc ? book.toc.map(e => ({lv:e.lv === 2 ? 1 : 0, s:(e.lab ? e.lab + ' ' : '') + e.s, page:e.n + shift})) : [];
   let lastBody = -1; book.pages.forEach((p, i) => { if(p.kind === 'body') lastBody = i; });
   const bodyPages = Math.max(1, lastBody + 1 - book.bodyStart);
-  const yr = (m.date.match(/\d{4}/) || [''])[0], sign = (adv(fontKey('body'), 0x24d2) >= 0 || adv('nm', 0x24d2) >= 0) ? 'ⓒ ' : '© ';
+  const yr = (m.date.match(/\d{4}/) || [''])[0], sign = (adv(fontKey('body'), 0x24d2) >= 0 || adv('sm', 0x24d2) >= 0) ? 'ⓒ ' : '© ';
   const lines = [['발행일', m.date], ['지은이', m.author], ['펴낸이', pub.publisher], ['펴낸곳', pub.house], ['출판사 등록', pub.reg], ['주소', pub.addr], ['전화', pub.tel], ['이메일', pub.email], ['홈페이지', pub.web], ['ISBN', m.isbn]].filter(r => String(r[1] || '').trim());   // layout()의 판권 줄과 같은 규칙
   const cnotes = [sign + m.author + (yr ? ' ' + yr : ''), pub.notice].filter(s => String(s || '').trim());
   const sinkPct = H.chPos === 'top' ? 0 : (H.chSink == null || H.chSink === '' || isNaN(+H.chSink) ? 28 : Math.max(0, +H.chSink));
@@ -3601,12 +3655,14 @@ function idmlModel(book){
   if(S.style === 'poem') N('책 모양이 시집입니다. 이번 판은 산문 책 구성으로 내보내므로 시의 행·연 구분과 작품 쪽 나눔이 없습니다.');
   if(S.style === 'info') N('책 모양이 정보 책입니다. 이번 판은 산문 책 구성으로 내보냅니다.');
   const fnm = k => (F[k] && F[k].name) || k;
-  const IDML_FK = ['nm', 'nmb', 'ng', 'ngb'];   // 생성기가 따를 수 있는 글꼴: 나눔명조·나눔고딕(보통·굵게). 그 밖의 글꼴은 바탕 틀 값
-  if(!['nm', 'ng'].includes(fontKey('body'))) N('본문 글꼴(' + fnm(fontKey('body')) + ')은 반영하지 못했습니다. 바탕 틀의 나눔명조로 나갑니다.');
-  else if(fontKey('body') === 'ng') N('본문 글꼴이 나눔고딕이라 IDML도 나눔고딕으로 내보냅니다. 쪽수 어림은 나눔명조 기준이라 인디자인에서 쪽수가 더 달라질 수 있습니다.');
+  const IDML_FK = ['sm', 'smb', 'sg', 'sgb', 'nm', 'nmb', 'ng', 'ngb'];   // 생성기가 따를 수 있는 글꼴: 본명조·본고딕·나눔명조·나눔고딕(보통·굵게). 그 밖의 글꼴은 바탕 틀 값
+  if(!['sm', 'sg', 'nm', 'ng'].includes(fontKey('body'))) N('본문 글꼴(' + fnm(fontKey('body')) + ')은 반영하지 못했습니다. 바탕 틀의 나눔명조로 나갑니다.');
+  else if(fontKey('body') === 'sg' || fontKey('body') === 'ng') N('본문 글꼴이 ' + fnm(fontKey('body')).replace(/ \(기본 제공\)$/, '') + '이라 IDML도 같은 글꼴로 내보냅니다. 쪽수 어림은 명조 기준으로 맞춘 것이라 인디자인에서 쪽수가 더 달라질 수 있습니다.');
   if(!IDML_FK.includes(fontKey('head'))) N('제목 글꼴(' + fnm(fontKey('head')) + ')은 반영하지 못했습니다. 바탕 틀의 나눔명조 굵게로 나갑니다.');
   const idmlBold = boldKey();
   if(!IDML_FK.includes(idmlBold)) N('굵은 글씨 글꼴(' + fnm(idmlBold) + ')은 반영하지 못했습니다. 나눔명조 굵게로 나갑니다.');
+  { const nmiss = new Set(); NANUM.forEach(k => (BOOK.missing[k] || []).forEach(c => nmiss.add(c)));
+    if(nmiss.size) N('나눔 글꼴에 없는 글자 ' + nmiss.size + '개(' + [...nmiss].slice(0, 20).join(' ') + ')는 인디자인에서 빈 상자로 나옵니다. 일본어·한자가 있으면 책공방에서 본명조·본고딕을 고른 뒤 다시 내보내세요.'); }
   if(B.align !== 'justify') N('본문 정렬(' + B.align + ')은 반영하지 못했습니다. 양끝 맞춤으로 나갑니다.');
   if(+B.paraGap) N('문단 사이 간격(' + B.paraGap + '줄)은 반영하지 못했습니다.');
   if(+H.chSize !== D.head.chSize || +H.subSize !== D.head.subSize || H.chAlign !== D.head.chAlign) N('장 제목·소제목의 크기와 정렬(장 ' + H.chSize + 'pt, 소제목 ' + H.subSize + 'pt, ' + H.chAlign + ')은 반영하지 못했습니다. 바탕 틀 값(장 15pt, 소제목 11pt, 왼쪽)으로 나갑니다.');
@@ -3634,7 +3690,7 @@ function idmlModel(book){
   const model = {
     title:m.title || '제목', author:m.author || '', page:{w:S.page.w, h:S.page.h, mt:S.page.mt, mb:S.page.mb, mi:S.page.mi, mo:S.page.mo},
     body:{size:+B.size, track:+B.track || 0, indent:+B.indent, leading:+B.leading, firstIndent:B.firstIndent !== false, byWord:!!B.wordBreak},
-    fonts:{body:fontKey('body'), head:fontKey('head'), bold:idmlBold}, head:{chSink:sinkPct}, front:{tocTitle:S.toc.title || '차례', toc}, copyright:{lines, notes:cnotes}, bodyPages, notes, paras
+    fonts:{body:fontKey('body'), head:fontKey('head'), bold:idmlBold}, head:{chSink:sinkPct}, front:{tocTitle:S.toc.title || '차례', toc}, copyright:{lines, notes:cnotes}, bodyPages, notes, paras, jp:[...(book.jp || [])].join('')
   };
   return {model, bookPages:book.pages.length, bodyStart:book.bodyStart};
 }
@@ -3655,7 +3711,8 @@ async function idmlImages(paras){
 }
 async function buildIdmlZip(){
   const bad = idmlProblems(); if(bad.length) throw new Error(bad[0]);
-  const {model, bookPages, bodyStart} = idmlModel(layout());
+  await FONTS_READY; BOOK = layout();
+  const {model, bookPages, bodyStart} = idmlModel(BOOK);
   const files = await idmlImages(model.paras);
   const r = await IDMLBOOK.buildIdml(b64bytes(document.getElementById('idml-base').textContent), model, files);
   const ids = []; for(const p of model.paras) if(p.t === 'img' && !ids.includes(p.id)) ids.push(p.id);
@@ -3671,11 +3728,11 @@ async function buildIdmlZip(){
 }
 
 /* ---------- 오프라인 파일 ---------- */
-const OFFLINE = !!window.ONNARAE_OFFLINE, APP_VER = '2026.11.21g';
+const OFFLINE = !!window.ONNARAE_OFFLINE, APP_VER = '2026.11.29a';
 function runInline(id){ const src = $(id); if(!src) throw new Error('파일 안의 도구(' + id + ')를 찾지 못했습니다.'); const sc = document.createElement('script'); sc.textContent = src.textContent; document.head.appendChild(sc); }
 const b64bytes = b => { const s = atob(b.replace(/\s+/g,'')), u = new Uint8Array(s.length); for(let i=0;i<s.length;i++) u[i] = s.charCodeAt(i); return u; };
 function fontBytes(u){
-  if(OFFLINE){ const el = $('font-' + u.split('/').pop().replace(/\.ttf$/,'')); return el ? Promise.resolve(b64bytes(el.textContent).buffer) : Promise.reject(new Error(u)); }
+  if(OFFLINE){ const el = $('font-' + u.split('/').pop().replace(/\.(ttf|otf)$/,'')); return el ? Promise.resolve(b64bytes(el.textContent).buffer) : Promise.reject(new Error(u)); }
   return fetch(u).then(r => { if(!r.ok) throw new Error(u); return r.arrayBuffer(); });
 }
 
@@ -3855,7 +3912,7 @@ function requestDiff(a, b){
 function exRequest(st, r){ // 처음 받을 때만 내지 설정에 반영
   const got = [], pre = {'46':'46판', a5:'A5', b5:'B5', a4:'A4', editor:'A5'}[r.format];
   if(pre){ const a = PRESET[pre]; st.page.preset = pre; Object.assign(st.page, {w:a[0],h:a[1],mt:a[2],mb:a[3],mi:a[4],mo:a[5]}); if(pre === 'A4') st.cover.flap = false; got.push('판형 ' + pre); }
-  if(r.fontFamily === 'serif'){ st.fonts.body = 'nm'; got.push('본문 명조'); } else if(r.fontFamily === 'sans'){ st.fonts.body = 'ng'; got.push('본문 고딕'); }
+  if(r.fontFamily === 'serif'){ st.fonts.body = famKey(st, false); got.push('본문 명조'); } else if(r.fontFamily === 'sans'){ st.fonts.body = famKey(st, true); got.push('본문 고딕'); }
   const lead = {roomy:1.9, balanced:1.75, compact:1.6}[r.spacing]; if(lead){ st.body.leading = lead; got.push('줄 간격 ' + lead + '배'); }
   if(LAB.chapterStart[r.chapterStart]){ st.head.chMode = r.chapterStart; got.push('장 시작'); }
   const pp = {bottomCenter:'center', bottomOuter:'outer', topOuter:'top'}[r.pageNumber]; if(pp){ st.pn.pos = pp; got.push('쪽번호 위치'); }
@@ -4585,10 +4642,23 @@ async function init(){
   $('save-chip').onclick = saveChipClick;
   show();
   try{
-    const [a,b,c,d] = await Promise.all(['fonts/NanumMyeongjo-Regular.ttf','fonts/NanumGothic-Regular.ttf','fonts/NanumMyeongjo-Bold.ttf','fonts/NanumGothic-Bold.ttf'].map(fontBytes));
-    await addFont('nm', new Uint8Array(a), '나눔명조 (기본 제공)'); await addFont('ng', new Uint8Array(b), '나눔고딕 (기본 제공)'); await addFont('nmb', new Uint8Array(c), '나눔명조 굵게 (기본 제공)'); await addFont('ngb', new Uint8Array(d), '나눔고딕 굵게 (기본 제공)');
+    // 본명조·본고딕을 먼저 받아 화면을 그리고, 나눔 글꼴은 뒤에서 받는다(나눔을 고른 작업은 받는 동안 본명조로 보였다가 바뀐다)
+    var nanum = Promise.all(['fonts/NanumMyeongjo-Regular.ttf','fonts/NanumGothic-Regular.ttf','fonts/NanumMyeongjo-Bold.ttf','fonts/NanumGothic-Bold.ttf'].map(fontBytes));
+    nanum.catch(() => {});
+    const [a,b,c,d] = await Promise.all(['fonts/NotoSerifKR-Regular.otf','fonts/NotoSansKR-Regular.otf','fonts/NotoSerifKR-Bold.otf','fonts/NotoSansKR-Bold.otf'].map(fontBytes));
+    await addFont('sm', new Uint8Array(a), '본명조 (기본 제공)'); await addFont('sg', new Uint8Array(b), '본고딕 (기본 제공)'); await addFont('smb', new Uint8Array(c), '본명조 굵게 (기본 제공)'); await addFont('sgb', new Uint8Array(d), '본고딕 굵게 (기본 제공)');
   }catch(e){ console.error(e); toast('기본 글꼴을 불러오지 못했습니다. 페이지를 새로 고쳐 주세요.', 8000); return; }
   await loadImages(); fontOptions(); refresh(true);
+  const nanumDone = nanum.then(async ([a,b,c,d]) => {
+    await addFont('nm', new Uint8Array(a), '나눔명조 (기본 제공)'); await addFont('ng', new Uint8Array(b), '나눔고딕 (기본 제공)'); await addFont('nmb', new Uint8Array(c), '나눔명조 굵게 (기본 제공)'); await addFont('ngb', new Uint8Array(d), '나눔고딕 굵게 (기본 제공)');
+    fontOptions(); refresh(true);
+  }).catch(e => { console.error(e); toast('나눔 글꼴을 불러오지 못했습니다. 나눔명조·나눔고딕을 쓰려면 페이지를 새로 고쳐 주세요.', 8000); });
+  // 일본어 보조 글꼴: 본명조·본고딕에 없는 일본식 한자(読·残 등)만 이 글꼴로 찍는다. 고르는 목록에는 나오지 않는다
+  const jpDone = Promise.all(['fonts/NotoSerifJP-Regular.otf','fonts/NotoSerifJP-Bold.otf','fonts/NotoSansJP-Regular.otf','fonts/NotoSansJP-Bold.otf'].map(fontBytes)).then(async ([a,b,c,d]) => {
+    await addFont('jm', new Uint8Array(a), '본명조 일본어 (보조)'); await addFont('jmb', new Uint8Array(b), '본명조 일본어 굵게 (보조)'); await addFont('jg', new Uint8Array(c), '본고딕 일본어 (보조)'); await addFont('jgb', new Uint8Array(d), '본고딕 일본어 굵게 (보조)');
+    refresh(true);
+  }).catch(e => { console.error(e); toast('일본어 보조 글꼴을 불러오지 못했습니다. 일본식 한자가 빠질 수 있으니 페이지를 새로 고쳐 주세요.', 8000); });
+  FONTS_READY = Promise.all([nanumDone, jpDone]);
   renderWorks(); if(restored) toast(restored, 6000);
 }
 function merge(a, b){ for(const k in b){ if(b[k] && typeof b[k]==='object' && !Array.isArray(b[k]) && a[k] && typeof a[k]==='object' && k!=='images') merge(a[k], b[k]); else a[k] = b[k]; } return a; }
