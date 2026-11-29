@@ -678,7 +678,10 @@ function estimateBody(model, linkFiles, frontN){
       if(!fits(b1)){ if(top()){ y = b1; return; } newPage(); continue; }
       const can = Math.floor((H + TOL - b1) / L) + 1;
       if(can >= n){ y = b1 + (n - 1) * L; return; }
-      y = A * (L / lead) + (n - can - 1) * L; page++; return; // 본문 스타일은 줄 함께 두기가 꺼져 있어 외톨이 줄 제한이 없다(인디자인 실제 확인)
+      // 본문 스타일은 줄 함께 두기가 꺼져 있어 외톨이 줄 제한이 없다(인디자인 실제 확인). 문단이 여러 쪽에 걸치면 가득 찬 쪽을 하나씩 넘긴다
+      const t0 = A * (L / lead), per = Math.max(1, Math.floor((H + TOL - t0) / L) + 1);
+      let r = n - can; while(r > per){ page++; r -= per; }
+      y = t0 + (r - 1) * L; page++; return;
     }
   }
   const paras = model.paras;
@@ -906,7 +909,8 @@ async function buildIdml(baseBuf, model, linkFiles){
   files['Stories/Story_' + halfId + '.xml'] = storyHead(halfId) + paraXml('반표제지', runsOf(model.title, plain), {last:true}) + tail;
   files['Stories/Story_' + titleId + '.xml'] = storyHead(titleId) + paraXml('속표지_제목', runsOf(model.title, plain), {last:false}) + paraXml('속표지_저자', runsOf((model.author || '') + (model.author ? ' 지음' : ''), plain), {last:true}) + tail;
   const TOCCAP = Math.floor(26 * N.th / O.th);   // 차례 한 쪽에 들어가는 줄 수: A5(글 쓰는 자리 높이 464.88pt)에서 26줄, 다른 판형은 높이에 비례
-  if(tocId && tocItems.length > TOCCAP) throw new Error('차례 항목이 ' + tocItems.length + '개라 이 판형의 차례 한 쪽(' + TOCCAP + '줄)을 넘습니다. 차례가 여러 쪽인 책은 다음 판에서 지원합니다. 내지 탭 차례 설정에서 항목을 줄이거나 숨겨 주세요.');
+  /* 차례가 한 쪽을 넘으면 차례 쪽을 늘리고 글상자를 이어(스레드) 한 이야기로 흘린다. 쪽 수는 항목 수로 센 값과 책공방이 실제로 깐 차례 쪽 수 중 큰 값 */
+  const tocN = tocId ? Math.max(1, Math.ceil(tocItems.length / TOCCAP), (F.tocPages | 0)) : 0;
   { const rest = []; (CP.lines || []).forEach(l => rest.push(l[0] + '\t' + l[1])); if((CP.notes || []).length){ rest.push(''); CP.notes.forEach(n => rest.push(n)); }
     const inner = '<CharacterStyleRange AppliedCharacterStyle="' + NOCS + '" FontStyle="Bold"><Content>' + xe(model.title) + '</Content><Br /></CharacterStyleRange><CharacterStyleRange AppliedCharacterStyle="' + NOCS + '"><Br />' +
       rest.map((t, i) => (t ? '<Content>' + xe(t) + '</Content>' : '') + (i < rest.length - 1 ? '<Br />' : '')).join('') + '</CharacterStyleRange>';
@@ -915,7 +919,7 @@ async function buildIdml(baseBuf, model, linkFiles){
   /* 5) 쪽 계획: 반표제지(1,오른쪽) / 빈 쪽 / 속표지(3) / 빈 쪽 / 차례(5) / [빈 쪽] / 본문은 오른쪽 쪽에서 시작 / [빈 쪽] / 판권은 마지막 왼쪽(짝수) 쪽 */
   const plan = [], addPg = role => { plan.push({n:plan.length + 1, role}); };
   addPg('half'); addPg('blank'); addPg('title'); addPg('blank');
-  if(tocId){ addPg('toc'); while(plan.length % 2 === 1) addPg('blank'); }
+  if(tocId){ for(let k = 0; k < tocN; k++) addPg('toc'); while(plan.length % 2 === 1) addPg('blank'); }
   const frontN = plan.length;
   /* 본문 쪽 수: 생성기가 글자 폭·쪽 채우기로 어림한 값(estimateBody). 마지막 쪽 아래 여유가 4줄 미만이면 한 쪽 더 둔다(모자라느니 남는 쪽이 낫다).
      책공방이 센 쪽 수(model.bodyPages)는 시험 9에서 4쪽 모자랐으므로 글상자 수에는 쓰지 않고 검수목록에 비교용으로만 적는다.
@@ -937,6 +941,9 @@ async function buildIdml(baseBuf, model, linkFiles){
         if(tt && norm(e.s).indexOf(tt) >= 0){ pg = frontN + sts[k].page; si = k + 1; if(String(pg) !== String(e.page)) tocFixed++; return {s:e.s, lv:e.lv, page:pg}; }
       }
       if(e.page != null && e.page !== '') tocKept++;
+      /* 책공방 값을 둘 때: 책공방 쪽(model이 바탕 틀 앞붙이 frontAssumed쪽 기준으로 옮겨 적음)을 실제 앞붙이 frontN쪽 기준으로 다시 옮긴다 */
+      const fa = F.frontAssumed | 0;
+      if(fa && fa !== frontN && /^\d+$/.test(String(pg))) pg = +pg + (frontN - fa);
       return {s:e.s, lv:e.lv, page:pg};
     });
     const tp = [paraXml('차례_제목', [{s:F.tocTitle || '차례', b:false}], {last:false})];
@@ -969,7 +976,13 @@ async function buildIdml(baseBuf, model, linkFiles){
     if((CP.notes || []).length){ n += 1; CP.notes.forEach(t => { n += wrapN(String(t), CPW - 4); }); }
     n += 1; // 여유 한 줄
     FREEY.copy[0] = Math.max(60, Math.min(FREEY.copy[0], FREEY.copy[1] - n * LEAD - 4)); }
-  const freeFrame = p => {
+  const tocPlan = plan.filter(p => p.role === 'toc');
+  const freeFrame0 = freeFrameRaw => p => { // 차례 글상자는 앞뒤 차례 글상자와 이어 준다
+    let f = freeFrameRaw(p); if(p.role !== 'toc' || tocPlan.length < 2) return f;
+    const i = tocPlan.indexOf(p), prev = tocPlan[i - 1], next = tocPlan[i + 1];
+    return f.replace(/<TextFrame [^>]*>/, tg => { tg = setAttr(tg, 'PreviousTextFrame', prev ? prev.frame : 'n'); return setAttr(tg, 'NextTextFrame', next ? next.frame : 'n'); });
+  };
+  const freeFrameRaw = p => {
     if(GEN){ // 판형·여백이 바탕 틀과 다르면: 글 쓰는 자리에 맞춰 위치를 옮긴다(위아래는 글 쓰는 자리 안의 비율, 판권은 아래에 붙임)
       const right = p.side === 'right', ym = y => N.mt + ((y + 5) - O.mt) / O.th * N.th, fy = FREEY[p.role];
       let y0 = ym(fy[0]), y1 = ym(fy[1]);
@@ -981,6 +994,7 @@ async function buildIdml(baseBuf, model, linkFiles){
     let f = FREE.replace(/<TextFrame [^>]*>/, tg => { tg = setAttr(tg, 'Self', p.frame); tg = setAttr(tg, 'ParentStory', STORY[p.role]); return setAttr(tg, 'ItemTransform', right ? '1 0 0 1 5 -292.6377952755906' : '1 0 0 1 -414.52755905511816 -292.6377952755906'); });
     return f.replace(/<PathPointArray>[\s\S]*?<\/PathPointArray>/, '<PathPointArray>' + ptf(x0, y0) + ptf(x0, y1) + ptf(x1, y1) + ptf(x1, y0) + '</PathPointArray>');
   };
+  const freeFrame = freeFrame0(freeFrameRaw);
   const spreadGroups = [[plan[0]]]; for(let i = 1; i < T; i += 2) spreadGroups.push(plan.slice(i, i + 2));
   const spreadIds = spreadGroups.map(() => uid());
   spreadGroups.forEach((mine, s) => {
@@ -1100,7 +1114,7 @@ async function buildIdml(baseBuf, model, linkFiles){
     '## 인디자인에서 먼저 볼 것',
     '1. 글꼴: ' + (/^s/.test((model.fonts || {}).body || '') ? 'Noto Serif KR(본명조)·Noto Sans KR(본고딕) 보통·굵게' : '나눔명조(보통·굵게), 나눔고딕(보통·굵게)') + (model.jp ? ', 그리고 일본식 한자 ' + [...model.jp].join(' ') + '에 쓴 Noto Serif JP·Noto Sans JP(보통·굵게)' : '') + '이 설치돼 있어야 합니다. 없으면 열 때 누락 글꼴 경고가 뜹니다',
     '2. 링크: `Links` 폴더를 IDML과 같은 폴더에 두고 여세요. 그림 ' + CK.imgs.length + '장 — 링크 패널에서 누락·수정됨 표시를 확인하세요',
-    '3. 차례(' + tocItems.length + '줄): 쪽번호는 ' + (estimated ? '생성기가 어림한 장 시작 쪽으로 **글자로** 넣었습니다(책공방 값과 다른 ' + tocFixed + '줄을 고침' + (tocKept ? ', 제목을 못 찾아 책공방 값을 둔 ' + tocKept + '줄' : '') + ')' : '책공방이 센 값을 **글자로** 넣었습니다') + '. 사진을 넣거나 글을 고쳐 쪽이 밀리면 함께 받은 `차례_갱신.jsx`를 인디자인에서 한 번 실행하세요(창 > 유틸리티 > 스크립트, 사용자 폴더에 넣고 더블 클릭). 장제목이 실제로 있는 쪽을 읽어 차례 쪽번호를 고치고, 되돌리기 한 번으로 취소됩니다',
+    '3. 차례(' + tocItems.length + '줄' + (tocN > 1 ? ', ' + tocN + '쪽에 이어짐 — 마지막 차례 쪽 글상자에 넘침(빨간 +) 표시가 없는지 확인' : '') + '): 쪽번호는 ' + (estimated ? '생성기가 어림한 장 시작 쪽으로 **글자로** 넣었습니다(책공방 값과 다른 ' + tocFixed + '줄을 고침' + (tocKept ? ', 제목을 못 찾아 책공방 값을 둔 ' + tocKept + '줄' : '') + ')' : '책공방이 센 값을 **글자로** 넣었습니다') + '. 사진을 넣거나 글을 고쳐 쪽이 밀리면 함께 받은 `차례_갱신.jsx`를 인디자인에서 한 번 실행하세요(창 > 유틸리티 > 스크립트, 사용자 폴더에 넣고 더블 클릭). 장제목이 실제로 있는 쪽을 읽어 차례 쪽번호를 고치고, 되돌리기 한 번으로 취소됩니다',
     '4. 머리글: 왼쪽은 책 제목 고정, 오른쪽은 장제목 스타일에서 자동으로 채워집니다. 장이 시작하는 쪽에도 머리글이 찍힙니다',
     '5. 장 시작 내림: 빈 문단 스타일 `장시작여백`의 뒤 간격으로 만들었습니다. 내림 정도를 바꾸려면 이 스타일을 고치세요',
     '6. 장면 전환 ' + CK.scenes + '곳: ' + (CK.sceneGap ? '다음 본문 문단의 위 간격(본문 행간 1줄, 스타일 `장면전환_본문`) ' + CK.sceneGap + '곳' : '') + (CK.sceneEmpty ? (CK.sceneGap ? ', ' : '') + '빈 문단 ' + CK.sceneEmpty + '개(뒤가 본문이 아니거나 시의 연 구분, 문서 끝)' : '') + '. 위 간격은 **쪽 맨 위에서는 보이지 않습니다.** 조판이 끝난 뒤 함께 받은 `장면전환_기호.jsx`를 인디자인에서 실행하면(창 > 유틸리티 > 스크립트, 사용자 폴더에 넣고 더블 클릭) 쪽 맨 위에 걸린 곳에만 작은 기호(조판용, 원고 글자 아님)를 넣고 큰 빈 공간 쪽을 알려 줍니다. 본문을 고쳐 쪽이 바뀌면 다시 실행하세요',
@@ -3641,8 +3655,9 @@ function idmlModel(book){
     }
   }
   const hasToc = book.tocIdx.length > 0;
-  // 책공방 화면의 차례가 몇 쪽인지는 상관없다(IDML 차례는 바탕 틀의 한 쪽짜리 글상자). 줄 수가 넘는지는 생성기가 판형별로 따진다.
-  const genFront = hasToc ? 6 : 4, shift = genFront - book.bodyStart;   // 생성기 앞붙이는 4쪽(차례가 있으면 6쪽). 책공방 앞붙이와 다르면 차례 쪽번호를 옮김
+  // IDML 앞붙이 = 4쪽 + 차례 쪽(책공방 차례 쪽 수 이상, 짝수로 맞춤). 생성기가 항목 수로 차례 쪽을 더 늘리면 frontAssumed와의 차이만큼 생성기가 다시 옮긴다.
+  const tocPg = hasToc ? Math.max(1, book.tocIdx.length) : 0;
+  const genFront = hasToc ? 4 + tocPg + (tocPg % 2) : 4, shift = genFront - book.bodyStart;   // 생성기 앞붙이는 4쪽(차례가 있으면 6쪽). 책공방 앞붙이와 다르면 차례 쪽번호를 옮김
   const toc = hasToc ? book.toc.map(e => ({lv:e.lv === 2 ? 1 : 0, s:(e.lab ? e.lab + ' ' : '') + e.s, page:e.n + shift})) : [];
   let lastBody = -1; book.pages.forEach((p, i) => { if(p.kind === 'body') lastBody = i; });
   const bodyPages = Math.max(1, lastBody + 1 - book.bodyStart);
@@ -3676,7 +3691,7 @@ function idmlModel(book){
   if(S.front.authorSuffix !== '지음' && S.meta.author) N('속표지 이름 뒤 글자(' + (S.front.authorSuffix || '없음') + ')는 반영하지 못했습니다. “지음”으로 나갑니다.');
   if(hasToc && (S.front.tocDots || +S.toc.size1 || +S.toc.size2 || S.toc.font1 !== 'auto' || Object.values(S.toc.ov || {}).some(o => o && (+o.size || (o.gap != null && o.gap !== '')))))
     N('차례의 점선, 글자 크기, 글꼴, 항목 간격 설정은 반영하지 못했습니다. 차례는 바탕 틀 모양입니다. 숨긴 항목, 고친 제목, 작은 제목 줄은 반영했습니다.');
-  if(shift) N('책공방 앞붙이(' + book.bodyStart + '쪽)가 바탕 틀 앞붙이(' + genFront + '쪽)와 달라 차례 쪽번호를 ' + (shift > 0 ? '+' : '') + shift + '쪽 옮겨 적었습니다.');
+  if(shift) N('책공방 앞붙이(' + book.bodyStart + '쪽)가 IDML 앞붙이(' + genFront + '쪽)와 달라 차례 쪽번호를 ' + (shift > 0 ? '+' : '') + shift + '쪽 옮겨 적었습니다.');
   if(S.photo && S.photo.gray) N('본문 사진을 흑백으로 바꿔 넣는 설정에 따라 사진을 회색 PNG로 만들었습니다. 컬러 사진이 필요하면 설정을 끄고 다시 내보내세요.');
   if(tally.li) N('목록 ' + tally.li + '줄을 일반 본문 문단으로 내보냈습니다(번호·글머리 기호는 글자로 남음).');
   if(tally.v) N('시 행 ' + tally.v + '줄을 일반 본문 문단으로 내보냈습니다(행마다 문단, 첫 줄 들여쓰기·끝줄 보호가 걸림). 시는 인디자인에서 문단 스타일을 바꿔 주세요.');
@@ -3690,7 +3705,7 @@ function idmlModel(book){
   const model = {
     title:m.title || '제목', author:m.author || '', page:{w:S.page.w, h:S.page.h, mt:S.page.mt, mb:S.page.mb, mi:S.page.mi, mo:S.page.mo},
     body:{size:+B.size, track:+B.track || 0, indent:+B.indent, leading:+B.leading, firstIndent:B.firstIndent !== false, byWord:!!B.wordBreak},
-    fonts:{body:fontKey('body'), head:fontKey('head'), bold:idmlBold}, head:{chSink:sinkPct}, front:{tocTitle:S.toc.title || '차례', toc}, copyright:{lines, notes:cnotes}, bodyPages, notes, paras, jp:[...(book.jp || [])].join('')
+    fonts:{body:fontKey('body'), head:fontKey('head'), bold:idmlBold}, head:{chSink:sinkPct}, front:{tocTitle:S.toc.title || '차례', toc, tocPages:(book.tocIdx || []).length, frontAssumed:genFront}, copyright:{lines, notes:cnotes}, bodyPages, notes, paras, jp:[...(book.jp || [])].join('')
   };
   return {model, bookPages:book.pages.length, bodyStart:book.bodyStart};
 }
@@ -3728,7 +3743,7 @@ async function buildIdmlZip(){
 }
 
 /* ---------- 오프라인 파일 ---------- */
-const OFFLINE = !!window.ONNARAE_OFFLINE, APP_VER = '2026.11.29a';
+const OFFLINE = !!window.ONNARAE_OFFLINE, APP_VER = '2026.11.30a';
 function runInline(id){ const src = $(id); if(!src) throw new Error('파일 안의 도구(' + id + ')를 찾지 못했습니다.'); const sc = document.createElement('script'); sc.textContent = src.textContent; document.head.appendChild(sc); }
 const b64bytes = b => { const s = atob(b.replace(/\s+/g,'')), u = new Uint8Array(s.length); for(let i=0;i<s.length;i++) u[i] = s.charCodeAt(i); return u; };
 function fontBytes(u){
